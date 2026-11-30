@@ -72,6 +72,19 @@ type Perfil struct {
 	preAbrir  []float32 // Puesto preflop (0 mejor) de las manos con que abrió.
 	preResube []float32
 	preAllIn  []float32
+
+	// hu indica que las estimaciones son para una mano heads-up. Solo cambia
+	// los priors: en heads-up un bot razonable juega muchas más manos y sube
+	// mucho más seguido que en una mesa de cinco.
+	hu bool
+}
+
+// priorHU devuelve el prior de heads-up o el de mesa llena.
+func (p *Perfil) priorHU(llena, headsUp float64) float64 {
+	if p.hu {
+		return headsUp
+	}
+	return llena
 }
 
 // frecuencia estima una probabilidad con un prior: es como haber visto
@@ -84,17 +97,25 @@ func acotar(x, minimo, maximo float64) float64 { return math.Max(minimo, math.Mi
 
 // Entra estima en qué fracción de las manos pone fichas preflop por decisión
 // propia (lo que en poker se llama VPIP).
-func (p *Perfil) Entra() float64 { return frecuencia(p.Entro, p.Decisiones, 0.35, 6) }
+func (p *Perfil) Entra() float64 {
+	return frecuencia(p.Entro, p.Decisiones, p.priorHU(0.35, 0.65), 6)
+}
 
 // FrecAbrir estima con qué frecuencia sube cuando nadie subió antes.
-func (p *Perfil) FrecAbrir() float64 { return frecuencia(p.Abrio, p.SinSubida, 0.15, 6) }
+func (p *Perfil) FrecAbrir() float64 {
+	return frecuencia(p.Abrio, p.SinSubida, p.priorHU(0.15, 0.55), 6)
+}
 
 // FrecApuesta estima con qué frecuencia apuesta después del flop cuando puede
 // pasar gratis.
-func (p *Perfil) FrecApuesta() float64 { return frecuencia(p.Aposto, p.PudoApostar, 0.33, 5) }
+func (p *Perfil) FrecApuesta() float64 {
+	return frecuencia(p.Aposto, p.PudoApostar, p.priorHU(0.33, 0.45), 5)
+}
 
 // FrecSubida estima con qué frecuencia sube cuando le apuestan después del flop.
-func (p *Perfil) FrecSubida() float64 { return frecuencia(p.SubioPost, p.AnteApuesta, 0.08, 8) }
+func (p *Perfil) FrecSubida() float64 {
+	return frecuencia(p.SubioPost, p.AnteApuesta, p.priorHU(0.08, 0.10), 8)
+}
 
 // rangoDesdeMuestras combina una estimación por frecuencia con lo visto en
 // showdowns. Si un rival hace algo con "el X% mejor" de sus manos, las manos
@@ -116,13 +137,13 @@ func (p *Perfil) RangoAbrir() float64 {
 
 // RangoEntrar estima con qué fracción de las manos entra al pozo sin subida.
 func (p *Perfil) RangoEntrar() float64 {
-	entra := frecuencia(p.Abrio+p.Limpeo, p.SinSubida, 0.40, 5)
+	entra := frecuencia(p.Abrio+p.Limpeo, p.SinSubida, p.priorHU(0.40, 0.75), 5)
 	return acotar(entra*1.05, 0.08, 1)
 }
 
 // RangoResubir estima con qué fracción de las manos vuelve a subir.
 func (p *Perfil) RangoResubir() float64 {
-	porFrecuencia := frecuencia(p.Resubio, p.AnteSubida, 0.045, 10)
+	porFrecuencia := frecuencia(p.Resubio, p.AnteSubida, p.priorHU(0.045, 0.10), 10)
 	return acotar(rangoDesdeMuestras(porFrecuencia, p.preResube), 0.015, 1)
 }
 
@@ -184,6 +205,10 @@ func (p *Perfil) ProbRetiro(fraccion, ciegas float64, agresor bool) float64 {
 // ProbRetiroPre es lo mismo frente a una subida preflop.
 func (p *Perfil) ProbRetiroPre(fraccion, ciegas float64, agresor bool) float64 {
 	prior := priorRetiroPre(ciegas)
+	if p.hu {
+		// En heads-up la ciega grande defiende mucho más que en mesa llena.
+		prior = acotar(0.30+0.035*ciegas, 0.30, 0.90)
+	}
 	if agresor {
 		prior *= 0.6
 	}
@@ -267,6 +292,10 @@ func (p *Perfil) Resumen() string {
 // Modelo guarda un perfil por rival.
 type Modelo struct {
 	perfiles map[string]*Perfil
+
+	// HeadsUp hace que los perfiles que se pidan desde ahora estimen con los
+	// priors de heads-up. Lo fija la estrategia en cada decisión.
+	HeadsUp bool
 }
 
 // NuevoModelo crea un modelo vacío.
@@ -280,6 +309,7 @@ func (m *Modelo) De(id string) *Perfil {
 		p = &Perfil{}
 		m.perfiles[id] = p
 	}
+	p.hu = m.HeadsUp
 	return p
 }
 

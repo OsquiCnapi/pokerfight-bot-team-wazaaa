@@ -32,20 +32,21 @@ import (
 )
 
 var (
-	kit       = flag.String("kit", "../pokerfight-arena-participantes", "carpeta del kit oficial, con bin/ ya compilado")
-	nuestro   = flag.String("bot", "bin/pokerfight-bot-team-wazaaa", "ejecutable de nuestro bot")
-	mesas     = flag.Int("mesas", 40, "cantidad de mesas a jugar")
-	paralelo  = flag.Int("paralelo", 6, "mesas simultáneas")
-	porMesa   = flag.Int("jugadores", 5, "jugadores por mesa, contando al nuestro")
-	manos     = flag.Int("manos", 50, "manos por mesa")
-	stack     = flag.Int("stack", 10000, "fichas iniciales")
-	ciega     = flag.Int("ciega-grande", 100, "ciega grande (la chica es la mitad)")
-	plazo     = flag.Int("timeout-ms", 5000, "plazo por jugada")
-	lista     = flag.String("rivales", "aleatorio,conservador,base,estadistico,bandido,espia,darwin", "bots del kit entre los que se sortean los rivales")
-	puerto    = flag.Int("puerto", 9300, "primer puerto a usar")
-	registros = flag.String("registros", "", "si se indica, carpeta donde guardar el detalle de cada decisión de nuestro bot")
-	ajustes   = flag.String("ajustes", "", "valor del flag -ajustes para nuestro bot (JSON)")
-	otro      = flag.String("otro", "", "ejecutable de otra versión de nuestro bot para sentar en todas las mesas (comparación directa)")
+	kit         = flag.String("kit", "../pokerfight-arena-participantes", "carpeta del kit oficial, con bin/ ya compilado")
+	nuestro     = flag.String("bot", "bin/pokerfight-bot-team-wazaaa", "ejecutable de nuestro bot")
+	mesas       = flag.Int("mesas", 40, "cantidad de mesas a jugar")
+	paralelo    = flag.Int("paralelo", 6, "mesas simultáneas")
+	porMesa     = flag.Int("jugadores", 5, "jugadores por mesa, contando al nuestro")
+	manos       = flag.Int("manos", 50, "manos por mesa")
+	stack       = flag.Int("stack", 10000, "fichas iniciales")
+	ciega       = flag.Int("ciega-grande", 100, "ciega grande (la chica es la mitad)")
+	plazo       = flag.Int("timeout-ms", 5000, "plazo por jugada")
+	lista       = flag.String("rivales", "aleatorio,conservador,base,estadistico,bandido,espia,darwin", "bots del kit entre los que se sortean los rivales")
+	puerto      = flag.Int("puerto", 9300, "primer puerto a usar")
+	registros   = flag.String("registros", "", "si se indica, carpeta donde guardar el detalle de cada decisión de nuestro bot")
+	ajustes     = flag.String("ajustes", "", "valor del flag -ajustes para nuestro bot (JSON)")
+	otro        = flag.String("otro", "", "ejecutable de otra versión de nuestro bot para sentar en todas las mesas (comparación directa)")
+	ajustesOtro = flag.String("ajustes-otro", "", "valor del flag -ajustes para la otra versión (-otro), en JSON")
 )
 
 // argumentos extra de cada bot del kit. La mesa agrega -addr y -token.
@@ -118,6 +119,9 @@ func jugarMesa(numero int, rivales []string) resultado {
 		args := append(argumentosDe(rival, numero), "-addr", direccion, "-token", nombre)
 		if rival == "otro" {
 			args = []string{"-addr", direccion, "-token", nombre, "-reconectar", "0"}
+			if *ajustesOtro != "" {
+				args = append(args, "-ajustes", *ajustesOtro)
+			}
 			bots = append(bots, lanzamiento{nombre, exec.Command(ejecutable(*otro), args...)})
 			continue
 		}

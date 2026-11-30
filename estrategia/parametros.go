@@ -42,6 +42,32 @@ type Parametros struct {
 
 	// Abrir escala los rangos con que se abre preflop (1 = los de la tabla).
 	Abrir float64 `json:"abrir"`
+
+	// PriorsHU hace que, en las manos de dos jugadores, el modelo de rivales
+	// parta de lo que hace un bot típico en heads-up (juega y sube mucho más)
+	// en vez de lo que hace en una mesa de cinco.
+	PriorsHU bool `json:"priors_hu"`
+}
+
+// HeadsUp devuelve los parámetros para duelos de dos jugadores a eliminación,
+// como las partidas de Chipzen. Ahí solo cuenta ganar el duelo, así que:
+//
+//   - Se abre con el 77% de las manos desde la ciega chica (Abrir 1.6 sobre el
+//     48% de la tabla). En heads-up retirarse desde la ciega chica regala mucho.
+//   - La aversión a quebrar es baja y no cambia a mitad de partida (las dos
+//     reservas en 200 ciegas): jugarse el stack entero pide ~58% de equidad en
+//     vez de ~75%.
+//
+// Medido el 29/11/2026 (herramientas/medir, 2 jugadores, 10 000 fichas, 50/100,
+// tope 300 manos): en duelo directo contra PorDefecto gana ~69% de las partidas
+// (el control PorDefecto contra sí mismo da 49% ± 1.3%); contra los bots del
+// kit queda igual que PorDefecto (89% contra 88% de partidas ganadas).
+func HeadsUp() Parametros {
+	p := PorDefecto()
+	p.Abrir = 1.6
+	p.ReservaCiegas = 200
+	p.ReservaFinal = 200
+	return p
 }
 
 // PorDefecto devuelve los parámetros con los que juega el bot.

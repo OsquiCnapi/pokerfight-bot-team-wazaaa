@@ -300,6 +300,10 @@ func (c *Cerebro) situar(t botsdk.Turno) *situacion {
 		limite:     time.Now().Add(presupuesto),
 		p:          &c.P,
 	}
+	// Los perfiles que se pidan desde aquí estiman con los priors que
+	// corresponden al tamaño de la mano.
+	c.modelo.HeadsUp = c.P.PriorsHU && len(s.m.Asientos) == 2
+
 	s.reserva = c.P.ReservaCiegas * float64(s.cg)
 	if c.final {
 		s.reserva = c.P.ReservaFinal * float64(s.cg)
